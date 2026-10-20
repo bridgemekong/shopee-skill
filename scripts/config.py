@@ -68,16 +68,31 @@ def status():
     return out
 
 
+def permission_warning():
+    """Warn if the credentials file is readable by other users (POSIX only)."""
+    if os.name != "posix" or not os.path.exists(CRED_PATH):
+        return None
+    mode = os.stat(CRED_PATH).st_mode & 0o777
+    if mode & 0o077:
+        return (f"{CRED_PATH} is readable by other users (mode {oct(mode)}) — "
+                f"run: chmod 600 {CRED_PATH}")
+    return None
+
+
 def _check(as_json=False):
     exists = os.path.exists(CRED_PATH)
     st = status()
+    warning = permission_warning()
     if as_json:
-        print(json.dumps({"ok": True, "path": CRED_PATH, "exists": exists, "sections": st}))
+        print(json.dumps({"ok": True, "path": CRED_PATH, "exists": exists,
+                          "sections": st, "warning": warning}))
         return
     print(f"Credentials file: {CRED_PATH}")
     print(f"  exists: {exists}")
     if not exists:
         print("  → Copy assets/credentials.example.json to that path and fill in what you need.")
+    if warning:
+        print(f"  ⚠ {warning}")
     for name, info in st.items():
         mark = "✓" if info["configured"] else "·"
         detail = "" if info["configured"] else f"  (missing: {', '.join(info['missing'])})"

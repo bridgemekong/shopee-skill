@@ -27,14 +27,18 @@ header: `Authorization: Bearer <user access token>` (OAuth 2.0 user context,
 scope `tweet.write`); body: `{"text": "..."}`. Keep total ≤280 incl. the link.
 
 ## Facebook — Graph API
-`POST https://graph.facebook.com/v20.0/<page_id>/feed`
+`<version>` is `meta.graph_version` in credentials.json (default `v23.0`). Meta
+retires each Graph API version about two years after release, so bump it when
+Meta's changelog says yours is being deprecated.
+
+`POST https://graph.facebook.com/<version>/<page_id>/feed`
 form: `message`, `link`, `access_token`. The **link is clickable**, so include
 the Shopee link in the message copy. Needs `pages_manage_posts`.
 
 ## Instagram — Graph API (2-step)
-1. Create container: `POST /v20.0/<ig_user_id>/media`
+1. Create container: `POST /<version>/<ig_user_id>/media`
    form: `image_url` (or `video_url`), `caption`, `access_token`.
-2. Publish: `POST /v20.0/<ig_user_id>/media_publish`
+2. Publish: `POST /<version>/<ig_user_id>/media_publish`
    form: `creation_id`, `access_token`.
 Captions can't contain clickable links — drive traffic via "link in bio". Needs
 `instagram_content_publish`. **Requires a public `media_url`.**
@@ -47,7 +51,7 @@ TikTok is video-only — no link cards. Until the app passes TikTok's audit,
 `privacy_level` is forced to `SELF_ONLY`. **Requires a public video `media_url`.**
 
 ## WhatsApp — Cloud API (stub)
-Real implementation: `POST https://graph.facebook.com/v20.0/<phone_number_id>/messages`
+Real implementation: `POST https://graph.facebook.com/<version>/<phone_number_id>/messages`
 with a verified Business number and an approved message template. The backend
 currently returns a clear "stub" error; wire it up when you have a Business
 number provisioned.

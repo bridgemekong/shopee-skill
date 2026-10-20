@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Shared helpers: HTTP (stdlib urllib) and structured output."""
 import json
+import os
 import sys
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -46,3 +48,40 @@ def emit(ok, **fields):
     payload.update(fields)
     print(json.dumps(payload, indent=2, ensure_ascii=False))
     sys.exit(0 if ok else 1)
+
+
+# ---- task store (shared by tasks.py, compose.py, post.py) -------------------
+
+def load_tasks(path, must_exist=False):
+    """Return the task DB at path; an empty DB if absent (or exit if must_exist)."""
+    if not os.path.exists(path):
+        if must_exist:
+            emit(False, error="no tasks file yet — create a task with tasks.py add")
+        return {"tasks": [], "next_id": 1}
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            return json.load(fh)
+    except (json.JSONDecodeError, OSError) as exc:
+        emit(False, error=f"could not read {path}: {exc}")
+
+
+def save_tasks(path, db):
+    """Write the task DB atomically so an interrupted run can't corrupt it."""
+    folder = os.path.dirname(path) or "."
+    os.makedirs(folder, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=folder, prefix=".tasks-", suffix=".json")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(db, fh, indent=2, ensure_ascii=False)
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
+
+
+def find_task(db, task_id):
+    for t in db["tasks"]:
+        if t["id"] == task_id:
+            return t
+    return None

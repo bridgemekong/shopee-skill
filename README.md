@@ -26,7 +26,7 @@ A **model-agnostic skill**: plain Python 3 CLIs (standard library only — no `p
 - 🗂️ **Task/campaign queue** — create, schedule, and track posts
 - 🚀 **Auto-post** — TikTok, Instagram, Facebook, X, Telegram (WhatsApp stub)
 - ⏰ **Cron mode** — `tasks.py due` emits JSON of due tasks for schedulers
-- 🔒 **Safe by design** — dry-run by default; you confirm before any live post; keys never typed into web forms
+- 🔒 **Safe by design** — dry-run by default; you confirm before any live post; re-runs never double-post; keys never typed into web forms
 
 ### Quick start
 ```bash
@@ -49,7 +49,15 @@ python3 scripts/post.py --task 1 --platform x --live     # publish after you con
 
 ### Scheduling (cron)
 ```bash
-python3 scripts/tasks.py due     # JSON of due tasks; exit 0 if any, exit 3 if none
+python3 scripts/tasks.py due     # JSON of due *ready* tasks; exit 0 if any, exit 3 if none
+```
+Only tasks whose captions are all written (and within limits) are returned, and
+`post.py` skips platforms a task was already posted to — so a retry never
+double-posts.
+
+### Tests
+```bash
+python3 -m unittest discover -s tests   # stdlib only, no network, never posts
 ```
 
 ### Getting API keys & approvals
@@ -71,7 +79,7 @@ See [`references/credentials-setup.md`](references/credentials-setup.md). Note t
 - 🗂️ **คิวงาน/แคมเปญ** — สร้าง ตั้งเวลา และติดตามการโพสต์
 - 🚀 **โพสต์อัตโนมัติ** — TikTok, Instagram, Facebook, X, Telegram (WhatsApp เป็นโครงร่าง)
 - ⏰ **โหมด Cron** — `tasks.py due` ส่งออกงานที่ถึงกำหนดเป็น JSON
-- 🔒 **ปลอดภัยตั้งแต่ออกแบบ** — พรีวิวก่อนเสมอ ยืนยันก่อนโพสต์จริง ไม่กรอกรหัสผ่านลงเว็บ
+- 🔒 **ปลอดภัยตั้งแต่ออกแบบ** — พรีวิวก่อนเสมอ ยืนยันก่อนโพสต์จริง รันซ้ำไม่โพสต์ซ้ำ ไม่กรอกรหัสผ่านลงเว็บ
 
 ### เริ่มใช้งาน
 ```bash
@@ -93,6 +101,7 @@ SKILL.md                  entry point for Claude
 AGENTS.md                 entry point for any other AI agent / human
 references/               Shopee + social API docs, credential setup
 scripts/                  Python CLIs (config, affiliate, shop, compose, tasks, post)
+tests/                    stdlib unittest suite (dry-run only, no network)
 assets/                   banner + example config/task files
 LICENSE                   MIT
 ```

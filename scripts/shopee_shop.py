@@ -24,6 +24,11 @@ import urllib.parse
 import config
 from common import http, emit
 
+DEFAULT_BASE_URL = "https://partner.shopeemobile.com"
+# Public storefront for product links. Thai default; set shopee_shop.storefront
+# to your region, e.g. https://shopee.com.my, https://shopee.vn, https://shopee.ph
+DEFAULT_STOREFRONT = "https://shopee.co.th"
+
 
 def _signed_url(cfg, api_path, extra_params=None):
     ts = int(time.time())
@@ -41,7 +46,8 @@ def _signed_url(cfg, api_path, extra_params=None):
         "sign": sign,
     }
     params.update(extra_params or {})
-    return f"{cfg['base_url']}{api_path}?{urllib.parse.urlencode(params)}"
+    base_url = (cfg.get("base_url") or DEFAULT_BASE_URL).rstrip("/")
+    return f"{base_url}{api_path}?{urllib.parse.urlencode(params)}"
 
 
 def cmd_items(args):
@@ -69,7 +75,8 @@ def cmd_item(args):
     status, data = http("GET", url)
     if status == 200 and isinstance(data, dict) and not data.get("error"):
         items = (data.get("response") or {}).get("item_list", [])
-        link = f"https://shopee.com/product/{cfg['shop_id']}/{args.id}"
+        storefront = (cfg.get("storefront") or DEFAULT_STOREFRONT).rstrip("/")
+        link = f"{storefront}/product/{cfg['shop_id']}/{args.id}"
         emit(True, item=items[0] if items else None, product_link=link, raw=data)
     emit(False, status=status, response=data)
 

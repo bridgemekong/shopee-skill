@@ -5,6 +5,9 @@
   post.py --task <id> --platform telegram --live    # actually publishes
   post.py --task <id> --platform all --live         # every platform on the task
 
+Platforms already posted for a task are skipped, so re-running (or a cron
+retry after a partial failure) never double-posts. --force overrides that.
+
 SAFETY: dry-run is the default. A live post is public and irreversible, so the
 SKILL.md workflow requires the user to see the preview and confirm before you
 pass --live. Each backend reads its own credentials via config.section().
@@ -14,37 +17,37 @@ tiktok (Content Posting API, video via PULL_FROM_URL), whatsapp (stub).
 Python 3 stdlib only. See references/social-apis.md.
 """
 import argparse
-import json
-import os
 
 import config
-from common import http, emit
+from common import emit, find_task, http, load_tasks, save_tasks
 
 PATH = config.TASKS_PATH
+DEFAULT_GRAPH_VERSION = "v23.0"  # override with meta.graph_version
 
 
 def _load_task(task_id):
-    if not os.path.exists(PATH):
-        emit(False, error="no tasks file yet")
-    with open(PATH, "r", encoding="utf-8") as fh:
-        db = json.load(fh)
-    for t in db["tasks"]:
-        if t["id"] == task_id:
-            return db, t
-    emit(False, error=f"no task #{task_id}")
+    db = load_tasks(PATH, must_exist=True)
+    task = find_task(db, task_id)
+    if not task:
+        emit(False, error=f"no task #{task_id}")
+    return db, task
 
 
 def _save(db):
-    with open(PATH, "w", encoding="utf-8") as fh:
-        json.dump(db, fh, indent=2, ensure_ascii=False)
+    save_tasks(PATH, db)
 
 
-def _text(task, platform):
-    """Caption for a platform, falling back to a link-only message."""
-    cap = task["captions"].get(platform)
-    if cap:
-        return cap
+def _text(task, *platforms):
+    """First caption found for the given platform keys, else a link-only message."""
+    for platform in platforms:
+        cap = task["captions"].get(platform)
+        if cap:
+            return cap
     return f"{task['product']} {task['link']}".strip()
+
+
+def _graph(cfg):
+    return f"https://graph.facebook.com/{cfg.get('graph_version') or DEFAULT_GRAPH_VERSION}"
 
 
 # ---- backends: each returns (ok, detail_dict) -----------------------------
@@ -77,8 +80,8 @@ def post_facebook(task, dry):
     cfg = config.section("meta")
     if not cfg.get("fb_page_id"):
         return False, {"error": "meta.fb_page_id not set"}
-    text = _text(task, "meta")
-    url = f"https://graph.facebook.com/v20.0/{cfg['fb_page_id']}/feed"
+    text = _text(task, "facebook", "meta")
+    url = f"{_graph(cfg)}/{cfg['fb_page_id']}/feed"
     form = {"message": text, "link": task["link"], "access_token": cfg["access_token"]}
     if dry:
         return True, {"would_POST": url, "message": text, "link": task["link"]}
@@ -91,11 +94,11 @@ def post_instagram(task, dry):
     """IG needs an image/video URL. Requires task['media_url']."""
     cfg = config.section("meta")
     media = task.get("media_url")
-    text = _text(task, "meta")
+    text = _text(task, "instagram", "meta")
     if not media:
         return False, {"error": "Instagram requires task['media_url'] (image/video URL). "
                                 "Add one to the task in tasks.json, or post to FB/others."}
-    base = f"https://graph.facebook.com/v20.0/{cfg['ig_user_id']}"
+    base = f"{_graph(cfg)}/{cfg['ig_user_id']}"
     if dry:
         return True, {"would_create_container": base + "/media",
                       "image_url": media, "caption": text,
@@ -136,7 +139,7 @@ def post_tiktok(task, dry):
         return True, {"would_POST": url, "title": text[:150], "video_url": media,
                       "note": "privacy_level SELF_ONLY until your app passes TikTok review"}
     status, data = http("POST", url, headers=headers, body=body)
-    ok = status == 200 and isinstance(data, dict) and (data.get("data") or {}).get("publish_id")
+    ok = status == 200 and isinstance(data, dict) and bool((data.get("data") or {}).get("publish_id"))
     return ok, {"status": status, "response": data}
 
 
@@ -164,6 +167,8 @@ def main():
                    help="one of: " + ", ".join(sorted(BACKENDS)) + ", or 'all'")
     p.add_argument("--live", action="store_true",
                    help="actually publish (default is a dry-run preview)")
+    p.add_argument("--force", action="store_true",
+                   help="post again to platforms this task was already posted to")
     args = p.parse_args()
 
     db, task = _load_task(args.task)
@@ -174,19 +179,25 @@ def main():
     if unknown:
         emit(False, error=f"unknown platform(s): {', '.join(unknown)}", valid=sorted(BACKENDS))
 
-    results = {}
+    posted = task.setdefault("posted", {})
+    skipped = [t for t in targets if t in posted and not args.force]
+    targets = [t for t in targets if t not in skipped]
+
+    results = {plat: {"ok": True, "skipped": "already posted — use --force to post again"}
+               for plat in skipped}
     all_ok = True
-    if not dry:
+    if not dry and targets:
         task["status"] = "posting"
         _save(db)
     for plat in targets:
         ok, detail = BACKENDS[plat](task, dry)
+        ok = bool(ok)
         results[plat] = {"ok": ok, **detail}
         all_ok = all_ok and ok
         if ok and not dry:
-            task.setdefault("posted", {})[plat] = detail
+            posted[plat] = detail
 
-    if not dry:
+    if not dry and targets:
         # done only when every target platform has been posted
         if all(p in task.get("posted", {}) for p in task["platforms"]):
             task["status"] = "done"

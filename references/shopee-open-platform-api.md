@@ -36,8 +36,9 @@ owner's Shopee password anywhere.
 `GET /api/v2/product/get_item_base_info?...&item_id_list=<id>`
 → `response.item_list[]` with `item_name`, `item_sku`, price info, `item_status`.
 The script also composes a public product link
-`https://shopee.com/product/<shop_id>/<item_id>` — swap the domain for your
-region's storefront (e.g. `shopee.co.th`, `shopee.com.my`) if needed.
+`<storefront>/product/<shop_id>/<item_id>`. The storefront defaults to
+`https://shopee.co.th`; set `shopee_shop.storefront` in credentials.json for
+another region (e.g. `https://shopee.com.my`, `https://shopee.vn`).
 
 ## Notes / gotchas
 - **Error shape:** success responses have `"error": ""`; a non-empty `error`

@@ -23,6 +23,8 @@ import time
 import config
 from common import http, emit
 
+DEFAULT_BASE_URL = "https://open-api.affiliate.shopee.com/graphql"
+
 
 def _signed_headers(app_id, secret, payload):
     ts = int(time.time())
@@ -38,7 +40,8 @@ def _graphql(cfg, query, variables=None):
     payload = json.dumps({"query": query, "variables": variables or {}},
                          separators=(",", ":"), ensure_ascii=False)
     headers = _signed_headers(cfg["app_id"], cfg["secret"], payload)
-    status, data = http("POST", cfg["base_url"], headers=headers, body=payload)
+    status, data = http("POST", cfg.get("base_url") or DEFAULT_BASE_URL,
+                        headers=headers, body=payload)
     return status, data
 
 
@@ -54,8 +57,9 @@ def cmd_link(args):
         emit(True, dry_run=True, would_send={"query": "generateShortLink", "variables": variables})
     status, data = _graphql(cfg, query, variables)
     if status == 200 and isinstance(data, dict) and not data.get("errors"):
-        link = (data.get("data") or {}).get("generateShortLink", {}).get("shortLink")
-        emit(True, short_link=link, raw=data)
+        link = ((data.get("data") or {}).get("generateShortLink") or {}).get("shortLink")
+        if link:
+            emit(True, short_link=link, raw=data)
     emit(False, status=status, response=data)
 
 
@@ -72,7 +76,7 @@ def cmd_offers(args):
         emit(True, dry_run=True, would_send={"query": "productOfferV2", "variables": variables})
     status, data = _graphql(cfg, query, variables)
     if status == 200 and isinstance(data, dict) and not data.get("errors"):
-        nodes = (data.get("data") or {}).get("productOfferV2", {}).get("nodes", [])
+        nodes = ((data.get("data") or {}).get("productOfferV2") or {}).get("nodes") or []
         emit(True, count=len(nodes), offers=nodes)
     emit(False, status=status, response=data)
 
@@ -90,7 +94,7 @@ def cmd_report(args):
         emit(True, dry_run=True, would_send={"query": "conversionReport", "variables": variables})
     status, data = _graphql(cfg, query, variables)
     if status == 200 and isinstance(data, dict) and not data.get("errors"):
-        nodes = (data.get("data") or {}).get("conversionReport", {}).get("nodes", [])
+        nodes = ((data.get("data") or {}).get("conversionReport") or {}).get("nodes") or []
         emit(True, count=len(nodes), conversions=nodes)
     emit(False, status=status, response=data)
 

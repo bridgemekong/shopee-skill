@@ -8,6 +8,7 @@ Commands:
   add     --product --link --platforms a,b --schedule <iso>
   list    [--due] [--json]
   next               show the next actionable task (due or ready)
+  due     [--all]    cron mode: JSON of due *ready* tasks; exit 3 if none
   show    --task <id>
   done    --task <id>
   remove  --task <id>
@@ -17,43 +18,39 @@ Statuses: draft -> ready -> posting -> done.  Python 3 stdlib only.
 import argparse
 import datetime as dt
 import json
-import os
+import sys
 
 import config
-from common import emit
+from common import emit, find_task, load_tasks, save_tasks
 
 PATH = config.TASKS_PATH
 VALID_PLATFORMS = {"tiktok", "meta", "instagram", "facebook", "x", "telegram", "whatsapp"}
 
 
 def _load():
-    if not os.path.exists(PATH):
-        return {"tasks": [], "next_id": 1}
-    with open(PATH, "r", encoding="utf-8") as fh:
-        return json.load(fh)
+    return load_tasks(PATH)
 
 
 def _save(db):
-    os.makedirs(os.path.dirname(PATH), exist_ok=True)
-    with open(PATH, "w", encoding="utf-8") as fh:
-        json.dump(db, fh, indent=2, ensure_ascii=False)
+    save_tasks(PATH, db)
 
 
-def _find(db, task_id):
-    for t in db["tasks"]:
-        if t["id"] == task_id:
-            return t
-    return None
+_find = find_task
 
 
-def _is_due(task, now):
+def _is_due(task, now=None):
     when = task.get("scheduled_for")
     if not when:
         return True  # unscheduled tasks are always actionable
     try:
-        return dt.datetime.fromisoformat(when) <= now
+        sched = dt.datetime.fromisoformat(when)
     except ValueError:
         return True
+    # Compare like with like: "2026-10-01T09:00+07:00" is timezone-aware,
+    # "2026-10-01T09:00" is local time. Mixing them raises TypeError.
+    if sched.tzinfo is not None:
+        return sched <= dt.datetime.now(dt.timezone.utc)
+    return sched <= (now or dt.datetime.now())
 
 
 def cmd_add(args):
@@ -66,7 +63,8 @@ def cmd_add(args):
         try:
             dt.datetime.fromisoformat(args.schedule)
         except ValueError:
-            emit(False, error="--schedule must be ISO 8601, e.g. 2026-10-01T09:00")
+            emit(False, error="--schedule must be ISO 8601, e.g. 2026-10-01T09:00 "
+                              "or 2026-10-01T09:00+07:00")
     db = _load()
     task = {
         "id": db["next_id"],
@@ -114,12 +112,16 @@ def cmd_next(args):
 
 
 def cmd_due(args):
-    """Cron-friendly: print all due tasks as JSON. Exit 0 if any are due, 3 if
-    none — so a scheduler can chain `tasks.py due && <post step>`."""
-    import sys
+    """Cron-friendly: print due tasks as JSON. Exit 0 if any are due, 3 if
+    none — so a scheduler can chain `tasks.py due && <post step>`.
+
+    Only `ready` tasks (every platform has a caption) are returned, so an
+    unattended poster never publishes a half-written draft. --all also
+    includes drafts and interrupted (`posting`) tasks, for review."""
     db = _load()
     now = dt.datetime.now()
-    due = [t for t in db["tasks"] if t["status"] != "done" and _is_due(t, now)]
+    wanted = {"draft", "ready", "posting"} if args.all else {"ready"}
+    due = [t for t in db["tasks"] if t["status"] in wanted and _is_due(t, now)]
     due.sort(key=lambda t: (t.get("scheduled_for") or "", t["id"]))
     print(json.dumps({"ok": True, "count": len(due), "tasks": due}, ensure_ascii=False))
     sys.exit(0 if due else 3)
@@ -180,7 +182,9 @@ def main():
     pn = sub.add_parser("next")
     pn.set_defaults(func=cmd_next)
 
-    pdue = sub.add_parser("due", help="cron mode: JSON of due tasks; exit 3 if none")
+    pdue = sub.add_parser("due", help="cron mode: JSON of due ready tasks; exit 3 if none")
+    pdue.add_argument("--all", action="store_true",
+                      help="also include draft and interrupted (posting) tasks")
     pdue.set_defaults(func=cmd_due)
 
     ps = sub.add_parser("show")

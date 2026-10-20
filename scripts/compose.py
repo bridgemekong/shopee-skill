@@ -11,12 +11,10 @@ Commands:
 Python 3 stdlib only.
 """
 import argparse
-import json
-import os
 import sys
 
 import config
-from common import emit
+from common import emit, find_task, load_tasks, save_tasks
 
 PATH = config.TASKS_PATH
 
@@ -27,28 +25,33 @@ LIMITS = {
     "instagram": (2200, False, "Link NOT clickable — use 'link in bio'. Up to ~30 hashtags."),
     "meta":      (2200, True,  "Routed to IG (not clickable) + FB (clickable). Keep link in text for FB."),
     "facebook":  (2200, True,  "Link is clickable — include it."),
-    "telegram":  (4096, True,  "Link clickable; markdown supported."),
+    "telegram":  (4096, True,  "Link clickable; sent as plain text (no markdown parsing)."),
     "whatsapp":  (4096, True,  "Link clickable in text."),
 }
 
 
 def _load():
-    if not os.path.exists(PATH):
-        emit(False, error="no tasks file yet — create a task with tasks.py add")
-    with open(PATH, "r", encoding="utf-8") as fh:
-        return json.load(fh)
+    return load_tasks(PATH, must_exist=True)
 
 
 def _save(db):
-    with open(PATH, "w", encoding="utf-8") as fh:
-        json.dump(db, fh, indent=2, ensure_ascii=False)
+    save_tasks(PATH, db)
 
 
-def _find(db, task_id):
-    for t in db["tasks"]:
-        if t["id"] == task_id:
-            return t
-    return None
+_find = find_task
+
+
+def _over(platform, caption):
+    limit = LIMITS.get(platform, (None,))[0]
+    return bool(caption and limit and len(caption) > limit)
+
+
+def _caption_for(task, platform):
+    """Caption post.py will actually send: facebook/instagram fall back to meta."""
+    caps = task["captions"]
+    if platform in ("facebook", "instagram"):
+        return caps.get(platform) or caps.get("meta")
+    return caps.get(platform)
 
 
 def cmd_set(args):
@@ -64,16 +67,26 @@ def cmd_set(args):
     if not task:
         emit(False, error=f"no task #{args.task}")
     limit = LIMITS[platform][0]
-    over = limit is not None and len(caption) > limit
+    over = _over(platform, caption)
     task["captions"][platform] = caption
-    # promote draft -> ready once every target platform has a caption
-    if all(p in task["captions"] for p in task["platforms"]) and task["status"] == "draft":
+    # draft <-> ready: ready only when every target platform has a caption
+    # that fits its limit, so cron never picks up a post that would be cut off
+    complete = all(_caption_for(task, p) and not _over(p, _caption_for(task, p))
+                   for p in task["platforms"])
+    if complete and task["status"] == "draft":
         task["status"] = "ready"
+    elif not complete and task["status"] == "ready":
+        task["status"] = "draft"
     _save(db)
+    warnings = []
+    if over:
+        warnings.append(f"caption is {len(caption)}/{limit} chars — trim it")
+    if platform not in task["platforms"]:
+        warnings.append(f"'{platform}' is not a target platform on task #{args.task} "
+                        f"({', '.join(task['platforms'])}) — it won't be posted")
     emit(not over,
          task=args.task, platform=platform, length=len(caption), limit=limit,
-         over_limit=over,
-         warning=(f"caption is {len(caption)}/{limit} chars — trim it" if over else None),
+         over_limit=over, warning="; ".join(warnings) or None,
          status=task["status"])
 
 
@@ -84,7 +97,7 @@ def cmd_show(args):
         emit(False, error=f"no task #{args.task}")
     preview = {}
     for platform in task["platforms"]:
-        cap = task["captions"].get(platform)
+        cap = _caption_for(task, platform)
         limit, clickable, note = LIMITS.get(platform, (None, True, ""))
         preview[platform] = {
             "caption": cap,

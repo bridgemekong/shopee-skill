@@ -75,7 +75,7 @@ You write the copy — that's your strength, not an API call.
 **Language: write captions in Thai and English (bilingual).** Shopee's core
 audience here is Thai, so lead with a natural Thai caption, then a short English
 line beneath it. Keep hashtags in both where it helps reach (e.g. `#ShopeeFinds
-# shopeehaul` plus Thai tags like `#ของมันต้องมี #รีวิวสินค้า`). Match each
+#ShopeeHaul` plus Thai tags like `#ของมันต้องมี #รีวิวสินค้า`). Match each
 platform's tone in Thai, don't just translate word-for-word. If the user asks
 for one language only, honor that.
 
@@ -87,7 +87,12 @@ For each target platform, draft a caption that fits its norms and limits (see
   use "link in bio".
 - **Facebook**: link *is* clickable — include it in the message.
 - **X**: ≤280 chars including the link; 1–2 hashtags.
-- **Telegram**: link is clickable; can be longer, markdown supported.
+- **Telegram**: link is clickable; can be longer. Sent as plain text, so don't
+  rely on markdown formatting.
+
+A task only becomes `ready` once every target platform has a caption that fits
+its limit. `facebook`/`instagram` use their own caption if set, otherwise the
+`meta` one.
 
 Store them onto the task:
 `python3 scripts/compose.py set --task <id> --platform x --caption "<text>"`
@@ -102,6 +107,9 @@ character-count check.
 - Then post for real: `python3 scripts/post.py --task <id> --platform telegram --live`
 - `--platform all` iterates every platform on the task. Each success prints the
   live post URL/id; `post.py` then advances the task status.
+- Platforms already posted for a task are **skipped** on re-runs, so retrying
+  after a partial failure only posts what's missing. Use `--force` only if the
+  user explicitly wants a second post.
 
 ### 5. Close out
 `python3 scripts/tasks.py done --task <id>` marks it complete (posting all
@@ -118,7 +126,12 @@ For unattended scheduling, use the machine-readable **`due`** command:
 ```bash
 python3 scripts/tasks.py due        # prints {"ok":true,"count":N,"tasks":[...]}
                                     # exit 0 if any tasks are due, exit 3 if none
+python3 scripts/tasks.py due --all  # also drafts + interrupted tasks (for review)
 ```
+
+`due` only returns `ready` tasks (every caption written and within limits), so
+a scheduler never publishes a half-finished draft. Schedules may be local time
+(`2026-10-01T09:00`) or carry an offset (`2026-10-01T09:00+07:00`).
 
 Because it exits 3 when nothing is due, it chains cleanly in cron:
 
@@ -139,8 +152,9 @@ scheduler surface `due` output to the user and post after they confirm. This
 - **API / auth error** → the script prints the platform's error JSON; check the
   relevant `references/*.md` for scope/approval requirements (several APIs need
   app review before they'll post on a user's behalf).
-- **Rate limited** → back off; don't retry live posts blindly (a partial post
-  may already be public).
+- **Rate limited / partial failure** → back off, then re-run the same `post.py`
+  command: platforms that already succeeded are skipped, so only the failed
+  ones are retried.
 
 ## Reference files
 - `references/credentials-setup.md` — where to get every key; required scopes and approvals.

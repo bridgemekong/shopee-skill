@@ -31,7 +31,11 @@ python3 scripts/tasks.py add --product <name> --link <url> --platforms telegram,
 python3 scripts/compose.py set --task <id> --platform x --caption "<TH + EN copy>"   # 4. caption
 python3 scripts/post.py --task <id> --platform x            # 5. dry-run preview
 python3 scripts/post.py --task <id> --platform x --live     # 6. publish (after confirm)
-python3 scripts/tasks.py due                                # cron: JSON of due tasks
+python3 scripts/tasks.py due                                # cron: JSON of due ready tasks
 ```
+
+Re-running `post.py` skips platforms a task was already posted to (pass
+`--force` only if the user explicitly wants a second post). Run the test suite
+with `python3 -m unittest discover -s tests` — it never touches the network.
 
 No third-party Python packages are required — standard library only.
