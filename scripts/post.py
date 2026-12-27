@@ -7,8 +7,8 @@
 
 Platforms already posted for a task are skipped, so re-running (or a cron
 retry after a partial failure) never double-posts. --force overrides that.
-If a platform never replies, the task stays "posting" and cron leaves it alone:
-the post may be public, so check before re-running.
+If a platform never replies, or answers with a server error, the task stays
+"posting" and cron leaves it alone: the post may be public, so check first.
 
 SAFETY: dry-run is the default. A live post is public and irreversible, so the
 SKILL.md workflow requires the user to see the preview and confirm before you
@@ -94,12 +94,12 @@ def post_facebook(task, dry):
 
 
 def post_instagram(task, dry):
-    """IG needs an image/video URL. Requires task['media_url']."""
+    """IG needs an image URL (no Reels yet). Requires task['media_url']."""
     cfg = config.section("meta")
     media = task.get("media_url")
     text = _text(task, "instagram", "meta")
     if not media:
-        return False, {"error": "Instagram requires task['media_url'] (image/video URL). "
+        return False, {"error": "Instagram requires task['media_url'] (an image URL). "
                                 "Add one to the task in tasks.json, or post to FB/others."}
     base = f"{_graph(cfg)}/{cfg['ig_user_id']}"
     if dry:
@@ -156,6 +156,13 @@ BACKENDS = {
 VALID = sorted([*BACKENDS, "meta"])  # meta = facebook + instagram, see common.expand
 
 
+def _maybe_public(detail):
+    """A failed post that may have gone out anyway: the reply was lost, or the
+    server broke after taking the request."""
+    reply = detail.get("response")
+    return detail.get("status", 0) >= 500 or (isinstance(reply, dict) and "unconfirmed" in reply)
+
+
 def main():
     p = argparse.ArgumentParser(description="Post a task's captions to socials")
     p.add_argument("--task", type=int, required=True)
@@ -195,14 +202,15 @@ def main():
         ok, detail = BACKENDS[plat](task, dry)
         ok = bool(ok)
         results[plat] = {"ok": ok, **detail}
+        if not ok and _maybe_public(detail):
+            results[plat]["unconfirmed"] = True
         all_ok = all_ok and ok
         if ok and not dry:
             posted[plat] = detail
             _save(db)  # right away, so a crash on the next platform can't lose it
 
     if not dry and targets:
-        replies = [r.get("response") for r in results.values()]
-        lost = any(isinstance(r, dict) and r.get("unconfirmed") for r in replies)
+        lost = any(r.get("unconfirmed") for r in results.values())
         # done only when every target platform has been posted (or it was closed by hand)
         if before == "done" or all(p in expand(task, posted) for p in expand(task, task["platforms"])):
             task["status"] = "done"

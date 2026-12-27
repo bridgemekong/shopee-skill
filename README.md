@@ -55,8 +55,9 @@ python3 scripts/tasks.py due     # JSON of due *ready* tasks; exit 0 if any, exi
 ```
 Only tasks whose captions are all written (and within limits) are returned, and
 `post.py` skips platforms a task was already posted to — so a retry never
-double-posts. If a platform never replies, the post may still be public: the task
-is left as `posting` and cron skips it until you have checked.
+double-posts. If a platform never replies, or answers with a server error, the
+post may still be public: the task is left as `posting` and cron skips it until
+you have checked.
 
 ### Tests
 ```bash

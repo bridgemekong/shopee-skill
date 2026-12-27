@@ -8,13 +8,14 @@ publishes). Each backend reads its own section from credentials.json.
 | Telegram  | `telegram`  | text + link message | yes | no | no |
 | X         | `x`         | tweet (≤280) | yes | no | no (just Write access) |
 | Facebook  | `facebook`  | page feed post + link | yes | no | yes (for pages you don't own) |
-| Instagram | `instagram` | photo/video + caption | no | **yes** | yes |
+| Instagram | `instagram` | photo + caption | no | **yes** | yes |
 | `meta`    | `meta`      | FB feed, **plus** IG if the task has a `media_url` | mixed | IG part yes | yes |
 | TikTok    | `tiktok`    | video (PULL_FROM_URL) | no | **yes** | yes (else SELF_ONLY) |
 | WhatsApp  | `whatsapp`  | *(stub)* | — | — | yes |
 
 `media_url` is read from an optional `"media_url"` field on the task in
-`tasks.json` — a public image (IG photo) or video (IG Reel / TikTok) URL.
+`tasks.json` — a public image URL (IG photo) or video URL (TikTok). The
+Instagram backend doesn't post videos/Reels yet.
 
 ## Telegram — Bot API
 `POST https://api.telegram.org/bot<token>/sendMessage`

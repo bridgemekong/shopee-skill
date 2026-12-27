@@ -98,7 +98,7 @@ class CLITest(unittest.TestCase):
                 self.assertRaises(SystemExit) as done:
             post.main()
         self.assertEqual(done.exception.code, expect, out.getvalue())
-        json.loads(out.getvalue())  # always exactly one JSON document
+        self.out = json.loads(out.getvalue())  # always exactly one JSON document
         return urls
 
     # ---- tasks / compose ------------------------------------------------
@@ -197,24 +197,30 @@ class CLITest(unittest.TestCase):
 
     def test_lost_reply_is_never_reposted_by_cron(self):
         self.add_task(platforms="telegram,x")
-        self.edit_task(captions={"telegram": "hi", "x": "hi"}, status="ready")
-        # X got the request but its reply timed out: that post may be public
-        sent = self.live("all", expect=1, fail={"twitter": socket.timeout("timed out")})
-        self.assertEqual(len(sent), 1)
-        self.run_cli("tasks.py", "due", expect=3)
-        # posting something else by hand must not put it back in cron's queue either
-        self.live("facebook")
-        self.run_cli("tasks.py", "due", expect=3)
-        # a deliberate re-run sends only what is missing
-        self.assertEqual(self.live("all"), ["https://api.twitter.com/2/tweets"])
-        self.assertEqual(self.tasks_db()["tasks"][0]["status"], "done")
+        # X got the request, then went silent or its gateway gave up: it may be public
+        for lost in (socket.timeout("timed out"),
+                     urllib.error.HTTPError("u", 502, "Bad Gateway", {}, io.BytesIO(b"<html>"))):
+            with self.subTest(lost=lost):
+                self.edit_task(captions={"telegram": "hi", "x": "hi"}, status="ready", posted={})
+                self.assertEqual(len(self.live("all", expect=1, fail={"twitter": lost})), 1)
+                self.assertTrue(self.out["results"]["x"]["unconfirmed"])
+                self.run_cli("tasks.py", "due", expect=3)
+                # posting something else by hand must not put it back in cron's queue either
+                self.live("facebook")
+                self.run_cli("tasks.py", "due", expect=3)
+                # a deliberate re-run sends only what is missing
+                self.assertEqual(self.live("all"), ["https://api.twitter.com/2/tweets"])
+                self.assertEqual(self.tasks_db()["tasks"][0]["status"], "done")
 
-    def test_connection_failure_is_retried_without_repeating_the_rest(self):
+    def test_refused_post_is_retried_without_repeating_the_rest(self):
         self.add_task(platforms="telegram,x")
-        self.edit_task(captions={"telegram": "hi", "x": "hi"}, status="ready")
-        self.live("all", expect=1, fail={"twitter": urllib.error.URLError("refused")})
-        self.assertEqual(self.run_cli("tasks.py", "due")["count"], 1)
-        self.assertEqual(self.live("all"), ["https://api.twitter.com/2/tweets"])
+        for refused in (urllib.error.URLError("refused"),
+                        urllib.error.HTTPError("u", 429, "Too Many Requests", {}, io.BytesIO(b"{}"))):
+            with self.subTest(refused=refused):
+                self.edit_task(captions={"telegram": "hi", "x": "hi"}, status="ready", posted={})
+                self.live("all", expect=1, fail={"twitter": refused})
+                self.assertEqual(self.run_cli("tasks.py", "due")["count"], 1)
+                self.assertEqual(self.live("all"), ["https://api.twitter.com/2/tweets"])
 
     def test_missing_key_stops_before_anything_is_posted(self):
         self.add_task(platforms="telegram,x")

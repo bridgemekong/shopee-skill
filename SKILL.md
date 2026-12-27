@@ -111,7 +111,9 @@ character-count check.
   after a partial failure only posts what's missing. Use `--force` only if the
   user explicitly wants a second post.
 - `meta` means Facebook plus Instagram, tracked separately. Instagram is left out
-  when the task has no `media_url` — tell the user if they expected it.
+  when the task has no `media_url` — tell the user if they expected it. If only
+  one of the two can work (no `fb_page_id`, or the media is a video), list
+  `facebook` or `instagram` by name instead, or the task never finishes.
 
 ### 5. Close out
 `python3 scripts/tasks.py done --task <id>` marks it complete (posting all
@@ -157,8 +159,8 @@ scheduler surface `due` output to the user and post after they confirm. This
   command: platforms that already succeeded are skipped, so only the failed
   ones are retried.
 - **`"unconfirmed": true` in a result** → the platform got the request but never
-  replied, so the post may already be public. Have the user look at the account
-  before you re-run. The task stays `posting`, which cron skips; if the post is
+  replied, or answered with a server error (5xx), so the post may already be
+  public. Have the user look at the account before you re-run. The task stays `posting`, which cron skips; if the post is
   there, close it with `tasks.py done`.
 
 ## Reference files
