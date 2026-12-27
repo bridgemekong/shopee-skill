@@ -8,6 +8,7 @@
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-EE4D2D.svg"></a>
   <img alt="Python 3, stdlib only" src="https://img.shields.io/badge/Python-3%20(stdlib%20only)-3776AB.svg">
   <img alt="Works with any AI agent" src="https://img.shields.io/badge/AI-model--agnostic-6E56CF.svg">
+  <a href="https://buymeacoffee.com/bridgemekong"><img alt="Buy us a coffee" src="https://img.shields.io/badge/Buy%20us%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black"></a>
 </p>
 
 <p align="center"><b>EN</b> · Connect a Shopee <b>Affiliate</b> or <b>Shop (Seller)</b> account and run the whole promote-a-product workflow — generate tracked links, compose bilingual social captions, queue tasks, and auto-post to TikTok, Instagram/Facebook, X, and Telegram.<br>
@@ -42,7 +43,8 @@ python3 scripts/config.py --check
 # 3. run the workflow
 python3 scripts/shopee_affiliate.py link --url "<shopee url>" --sub-id camp1
 python3 scripts/tasks.py add --product "Earbuds" --link "<link>" --platforms telegram,x
-python3 scripts/compose.py set --task 1 --platform x --caption "หูฟังคุ้มมาก 🎧 ...\nBest budget earbuds → <link> #ShopeeFinds"
+python3 scripts/compose.py set --task 1 --platform x --caption "หูฟังคุ้มมาก 🎧 ...
+Best budget earbuds → <link> #ShopeeFinds"
 python3 scripts/post.py --task 1 --platform x            # dry-run preview
 python3 scripts/post.py --task 1 --platform x --live     # publish after you confirm
 ```
@@ -53,7 +55,8 @@ python3 scripts/tasks.py due     # JSON of due *ready* tasks; exit 0 if any, exi
 ```
 Only tasks whose captions are all written (and within limits) are returned, and
 `post.py` skips platforms a task was already posted to — so a retry never
-double-posts.
+double-posts. If a platform never replies, the post may still be public: the task
+is left as `posting` and cron skips it until you have checked.
 
 ### Tests
 ```bash
@@ -65,6 +68,9 @@ See [`references/credentials-setup.md`](references/credentials-setup.md). Note t
 
 ### Security
 `credentials.json` and `tasks.json` live outside the repo (in `~/.shopee-skill/`) and are git-ignored. The agent never enters your passwords into any website — you obtain API keys yourself from each developer console.
+
+### Support
+This skill is free and open source. If it helps you, you can [buy us a coffee](https://buymeacoffee.com/bridgemekong) ☕
 
 ---
 
@@ -93,6 +99,9 @@ python3 scripts/config.py --check    # ตรวจว่าตั้งค่�
 ### คีย์ API และการขออนุมัติ
 ดู [`references/credentials-setup.md`](references/credentials-setup.md) — โดยทั่วไป Shopee Affiliate Open API, Shopee Open Platform และการโพสต์แทนผู้อื่นบนโซเชียลต้องมีบัญชีนักพัฒนาและผ่านการรีวิวแอป **Telegram และ X** ตั้งค่าให้ใช้งานจริงได้เร็วที่สุด
 
+### สนับสนุนเรา
+สกิลนี้ใช้ฟรีและเป็นโอเพนซอร์ส หากมีประโยชน์กับคุณ [เลี้ยงกาแฟเราสักแก้ว](https://buymeacoffee.com/bridgemekong)ได้ ☕
+
 ---
 
 ## Repo layout
@@ -101,7 +110,7 @@ SKILL.md                  entry point for Claude
 AGENTS.md                 entry point for any other AI agent / human
 references/               Shopee + social API docs, credential setup
 scripts/                  Python CLIs (config, affiliate, shop, compose, tasks, post)
-tests/                    stdlib unittest suite (dry-run only, no network)
+tests/                    stdlib unittest suite (no network, never posts)
 assets/                   banner + example config/task files
 LICENSE                   MIT
 ```

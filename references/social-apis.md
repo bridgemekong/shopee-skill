@@ -9,7 +9,7 @@ publishes). Each backend reads its own section from credentials.json.
 | X         | `x`         | tweet (≤280) | yes | no | no (just Write access) |
 | Facebook  | `facebook`  | page feed post + link | yes | no | yes (for pages you don't own) |
 | Instagram | `instagram` | photo/video + caption | no | **yes** | yes |
-| `meta`    | `meta`      | FB feed **and** IG (best effort) | mixed | IG part yes | yes |
+| `meta`    | `meta`      | FB feed, **plus** IG if the task has a `media_url` | mixed | IG part yes | yes |
 | TikTok    | `tiktok`    | video (PULL_FROM_URL) | no | **yes** | yes (else SELF_ONLY) |
 | WhatsApp  | `whatsapp`  | *(stub)* | — | — | yes |
 

@@ -1,7 +1,7 @@
 # Shopee Affiliate Open API
 
-GraphQL over a single endpoint (region-specific). Default:
-`https://open-api.affiliate.shopee.com/graphql`. Implemented by
+GraphQL over a single endpoint (region-specific). Default (Thailand):
+`https://open-api.affiliate.shopee.co.th/graphql`. Implemented by
 `scripts/shopee_affiliate.py`.
 
 ## Authentication
@@ -61,7 +61,8 @@ Times are unix seconds. Use it to see what your links earned.
   query errors on an unknown field, fetch the current schema from the affiliate
   developer portal and adjust the query in `shopee_affiliate.py`. The auth
   signing is stable; the fields are what change.
-- **Regional endpoints.** Some regions use a country-specific host. If you get
-  auth/host errors, set `shopee_affiliate.base_url` in credentials.json to your
-  region's GraphQL endpoint.
+- **Regional endpoints.** Each region has its own host. Outside Thailand, set
+  `shopee_affiliate.base_url` in credentials.json to yours, e.g.
+  `open-api.affiliate.shopee.com.my`, `.vn` or `.ph`. The bare `.com` host was
+  answering with an "Under Maintenance" page in December 2026.
 - Rate limits apply per app; back off on HTTP 429.

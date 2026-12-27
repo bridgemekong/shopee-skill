@@ -14,7 +14,7 @@ import argparse
 import sys
 
 import config
-from common import emit, find_task, load_tasks, save_tasks
+from common import emit, expand, find_task, load_tasks, save_tasks
 
 PATH = config.TASKS_PATH
 
@@ -54,6 +54,15 @@ def _caption_for(task, platform):
     return caps.get(platform)
 
 
+def is_ready(task):
+    """Every platform still to be posted has a caption that fits its limit, so cron
+    never picks up a post that is unwritten or would be cut off."""
+    posted = expand(task, task.get("posted", {}))
+    captions = {p: _caption_for(task, p) for p in expand(task, task["platforms"])
+                if p not in posted}
+    return all(cap and not _over(p, cap) for p, cap in captions.items())
+
+
 def cmd_set(args):
     caption = args.caption if args.caption is not None else sys.stdin.read()
     caption = caption.strip()
@@ -69,10 +78,7 @@ def cmd_set(args):
     limit = LIMITS[platform][0]
     over = _over(platform, caption)
     task["captions"][platform] = caption
-    # draft <-> ready: ready only when every target platform has a caption
-    # that fits its limit, so cron never picks up a post that would be cut off
-    complete = all(_caption_for(task, p) and not _over(p, _caption_for(task, p))
-                   for p in task["platforms"])
+    complete = is_ready(task)
     if complete and task["status"] == "draft":
         task["status"] = "ready"
     elif not complete and task["status"] == "ready":
@@ -81,7 +87,7 @@ def cmd_set(args):
     warnings = []
     if over:
         warnings.append(f"caption is {len(caption)}/{limit} chars — trim it")
-    if platform not in task["platforms"]:
+    if platform not in task["platforms"] + expand(task, task["platforms"]):
         warnings.append(f"'{platform}' is not a target platform on task #{args.task} "
                         f"({', '.join(task['platforms'])}) — it won't be posted")
     emit(not over,
@@ -96,7 +102,7 @@ def cmd_show(args):
     if not task:
         emit(False, error=f"no task #{args.task}")
     preview = {}
-    for platform in task["platforms"]:
+    for platform in expand(task, task["platforms"]):
         cap = _caption_for(task, platform)
         limit, clickable, note = LIMITS.get(platform, (None, True, ""))
         preview[platform] = {

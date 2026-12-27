@@ -38,14 +38,19 @@ def _save(db):
 _find = find_task
 
 
+def _parse(when):
+    # Python < 3.11 (macOS's own, so often cron's) can't read a trailing "Z"
+    return dt.datetime.fromisoformat(when.replace("Z", "+00:00"))
+
+
 def _is_due(task, now=None):
     when = task.get("scheduled_for")
     if not when:
         return True  # unscheduled tasks are always actionable
     try:
-        sched = dt.datetime.fromisoformat(when)
+        sched = _parse(when)
     except ValueError:
-        return True
+        return False  # an unreadable time must never mean "post it now"
     # Compare like with like: "2026-10-01T09:00+07:00" is timezone-aware,
     # "2026-10-01T09:00" is local time. Mixing them raises TypeError.
     if sched.tzinfo is not None:
@@ -61,7 +66,7 @@ def cmd_add(args):
              valid=sorted(VALID_PLATFORMS))
     if args.schedule:
         try:
-            dt.datetime.fromisoformat(args.schedule)
+            args.schedule = _parse(args.schedule).isoformat()  # a form every Python reads
         except ValueError:
             emit(False, error="--schedule must be ISO 8601, e.g. 2026-10-01T09:00 "
                               "or 2026-10-01T09:00+07:00")
