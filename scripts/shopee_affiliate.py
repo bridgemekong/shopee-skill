@@ -23,7 +23,8 @@ import time
 import config
 from common import http, emit
 
-DEFAULT_BASE_URL = "https://open-api.affiliate.shopee.com/graphql"
+# Thai default, like the shop's storefront; set shopee_affiliate.base_url for your region
+DEFAULT_BASE_URL = "https://open-api.affiliate.shopee.co.th/graphql"
 
 
 def _signed_headers(app_id, secret, payload):

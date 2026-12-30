@@ -110,6 +110,10 @@ character-count check.
 - Platforms already posted for a task are **skipped** on re-runs, so retrying
   after a partial failure only posts what's missing. Use `--force` only if the
   user explicitly wants a second post.
+- `meta` means Facebook plus Instagram, tracked separately. Instagram is left out
+  when the task has no `media_url` — tell the user if they expected it. If only
+  one of the two can work (no `fb_page_id`, or the media is a video), list
+  `facebook` or `instagram` by name instead, or the task never finishes.
 
 ### 5. Close out
 `python3 scripts/tasks.py done --task <id>` marks it complete (posting all
@@ -137,9 +141,8 @@ Because it exits 3 when nothing is due, it chains cleanly in cron:
 
 ```bash
 # every hour: if anything is due, post it live (only for a trusted, pre-approved queue)
-0 * * * * cd /path/to/shopee && python3 scripts/tasks.py due >/tmp/due.json 2>&1 \
-  && for id in $(python3 -c "import json;print(*[t['id'] for t in json.load(open('/tmp/due.json'))['tasks']])"); do \
-       python3 scripts/post.py --task $id --platform all --live; done
+# keep it on one line — crontab has no backslash line continuation
+0 * * * * cd /path/to/shopee && python3 scripts/tasks.py due >/tmp/due.json 2>&1 && for id in $(python3 -c "import json;print(*[t['id'] for t in json.load(open('/tmp/due.json'))['tasks']])"); do python3 scripts/post.py --task $id --platform all --live; done
 ```
 
 Note: unattended `--live` posting removes the human confirmation step, so only
@@ -155,6 +158,10 @@ scheduler surface `due` output to the user and post after they confirm. This
 - **Rate limited / partial failure** → back off, then re-run the same `post.py`
   command: platforms that already succeeded are skipped, so only the failed
   ones are retried.
+- **`"unconfirmed": true` in a result** → the platform got the request but never
+  replied, or answered with a server error (5xx), so the post may already be
+  public. Have the user look at the account before you re-run. The task stays `posting`, which cron skips; if the post is
+  there, close it with `tasks.py done`.
 
 ## Reference files
 - `references/credentials-setup.md` — where to get every key; required scopes and approvals.

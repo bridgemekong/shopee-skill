@@ -27,8 +27,8 @@ For generating tracked affiliate links and pulling conversions.
 1. Join the **Shopee Affiliate Programme** for your region, then apply for
    **Affiliate Open API** access (approval-based, per region).
 2. From the affiliate developer portal, get your **App ID** and **App Secret**.
-3. Fill `app_id`, `secret`. Set `base_url` to your region's endpoint if it
-   differs from the default.
+3. Fill `app_id`, `secret`. The default `base_url` is Thailand's; set it to your
+   region's endpoint if you are elsewhere (see `shopee-affiliate-api.md`).
 
 ## `shopee_shop` (Seller / Open Platform)
 For pulling your own shop's listings and links.

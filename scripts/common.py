@@ -7,6 +7,7 @@ import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
+from http.client import BadStatusLine, IncompleteRead
 
 
 def http(method, url, headers=None, body=None, form=None, timeout=30):
@@ -33,6 +34,10 @@ def http(method, url, headers=None, body=None, form=None, timeout=30):
         return exc.code, _maybe_json(raw)
     except urllib.error.URLError as exc:
         return 0, {"error": f"network error: {exc.reason}"}
+    except (OSError, BadStatusLine, IncompleteRead) as exc:
+        # The request went out but the reply was lost, so a post may be public.
+        return 0, {"error": f"no reply ({exc}) — it may have gone through; check before retrying",
+                   "unconfirmed": True}
 
 
 def _maybe_json(text):
@@ -85,3 +90,10 @@ def find_task(db, task_id):
         if t["id"] == task_id:
             return t
     return None
+
+
+def expand(task, platforms):
+    """The real platforms behind a list: meta is facebook, plus instagram if the task
+    has the media it needs. De-duplicated, so no platform is ever listed twice."""
+    meta = ["facebook", "instagram"] if task.get("media_url") else ["facebook"]
+    return list(dict.fromkeys(q for p in platforms for q in (meta if p == "meta" else [p])))

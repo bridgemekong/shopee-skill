@@ -10,7 +10,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-24.04, macos-latest]  # 24.04 is the newest Ubuntu with Python 3.9
         python: ["3.9", "3.13"]
     steps:
       - uses: actions/checkout@v4
